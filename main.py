@@ -23,27 +23,29 @@ HF_KEY = os.getenv("HUGGINGFACE_API_KEY", "")
 PROVIDERS = [
     {
         "name": "Google Gemini",
-        "url": "https://generativelanguage." + "https://googleapis.com",
+        "url": "https://generativelanguage." + "googleapis.com" + "/v1beta/openai/chat/completions",
         "key": GEMINI_KEY,
         "model": "gemini-2.5-flash",
     },
     {
         "name": "Groq Llama 3.3",
-        "url": "https://api." + "https://groq.com",
+        "url": "https://api." + "groq.com" + "/openai/v1/chat/completions",
         "key": GROQ_KEY,
         "model": "llama-3.3-70b-versatile",
     },
     {
         "name": "OpenRouter",
-        "url": "https://" + "openrouter.ai/api/v1/chat/completions",
+        "url": "https://" + "openrouter.ai" + "/api/v1/chat/completions",
         "key": OPENROUTER_KEY,
         "model": "google/gemini-2.0-flash-exp:free",
     },
     {
         "name": "Hugging Face",
-        "url": "https://router." + "huggingface.co/v1/chat/completions",
+        "url": "https://router." + "huggingface.co" + "/v1/chat/completions",
         "key": HF_KEY,
         "model": "Qwen/Qwen2.5-72B-Instruct",
+    },
+]
 
 @app.get("/v1/models")
 async def list_models():
@@ -53,14 +55,12 @@ async def list_models():
 async def generate_image(request: Request):
     body = await request.json()
     prompt = body.get("prompt", "")
-    url = "https://router." + "huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    url = "https://router." + "huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
     headers = {"Authorization": f"Bearer {HF_KEY}"}
     async with httpx.AsyncClient(timeout=60.0) as client:
         resp = await client.post(url, headers=headers, json={"inputs": prompt})
         if resp.status_code != 200:
             raise HTTPException(status_code=resp.status_code, detail="Error generando imagen en Hugging Face")
-        b64 = base64.b64encode(resp.content).decode("utf-8")
-        return {"data": [{"b64_json": b64}]}
         b64 = base64.b64encode(resp.content).decode("utf-8")
         return {"data": [{"b64_json": b64}]}
 
