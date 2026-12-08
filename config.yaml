@@ -1,0 +1,32 @@
+model_list:
+  # --- CADENA PARA TEXTO Y DOCUMENTOS (PDF / WORD) ---
+  - model_name: modelo-maestro
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+
+  - model_name: respaldo-1
+    litellm_params:
+      model: groq/llama-3.3-70b-versatile
+      api_key: os.environ/GROQ_API_KEY
+
+  - model_name: respaldo-2
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct:free
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  - model_name: respaldo-3
+    litellm_params:
+      model: huggingface/Qwen/Qwen2.5-72B-Instruct
+      api_key: os.environ/HUGGINGFACE_API_KEY
+
+  # --- MODELO GRATUITO PARA GENERACIÓN DE IMÁGENES ---
+  - model_name: generador-imagenes
+    litellm_params:
+      model: huggingface/black-forest-labs/FLUX.1-schnell
+      api_key: os.environ/HUGGINGFACE_API_KEY
+
+litellm_settings:
+  fallbacks: [{"modelo-maestro": ["respaldo-1", "respaldo-2", "respaldo-3"]}]
+  num_retries: 1
+  cooldown_period: 60
