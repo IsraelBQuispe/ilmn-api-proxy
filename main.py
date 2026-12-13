@@ -15,10 +15,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-GROQ_KEY = os.getenv("GROQ_API_KEY", "")
-OPENROUTER_KEY = os.getenv("OPENROUTER_API_KEY", "")
-HF_KEY = os.getenv("HUGGINGFACE_API_KEY", "")
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GROQ_KEY = os.getenv("GROQ_API_KEY", "").strip()
+OPENROUTER_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+HF_KEY = os.getenv("HUGGINGFACE_API_KEY", "").strip()
 
 PROVIDERS = [
     {
@@ -47,6 +47,10 @@ PROVIDERS = [
     },
 ]
 
+@app.get("/")
+async def root():
+    return {"status": "online", "service": "ILMN API Proxy"}
+
 @app.get("/v1/models")
 async def list_models():
     return {"data": [{"id": "modelo-maestro"}, {"id": "generador-imagenes"}]}
@@ -60,7 +64,7 @@ async def generate_image(request: Request):
     async with httpx.AsyncClient(timeout=60.0) as client:
         resp = await client.post(url, headers=headers, json={"inputs": prompt})
         if resp.status_code != 200:
-            raise HTTPException(status_code=resp.status_code, detail="Error generando imagen en Hugging Face")
+            raise HTTPException(status_code=resp.status_code, detail=f"Hugging Face Image Error ({resp.status_code}): {resp.text[:150]}")
         b64 = base64.b64encode(resp.content).decode("utf-8")
         return {"data": [{"b64_json": b64}]}
 
@@ -69,9 +73,11 @@ async def chat_completions(request: Request):
     body = await request.json()
     messages = body.get("messages", [])
     stream = body.get("stream", False)
+    errors = []
 
     for p in PROVIDERS:
         if not p["key"]:
+            errors.append(f"{p['name']}: sin llave configurada")
             continue
         payload = {"model": p["model"], "messages": messages, "stream": stream}
         headers = {"Authorization": f"Bearer {p['key']}", "Content-Type": "application/json"}
@@ -91,6 +97,8 @@ async def chat_completions(request: Request):
                             await resp.aclose()
                             await client.aclose()
                     return StreamingResponse(event_generator(), media_type="text/event-stream")
+                err_body = (await resp.aread()).decode("utf-8", errors="ignore")[:120]
+                errors.append(f"{p['name']} ({resp.status_code}): {err_body}")
                 await resp.aclose()
                 await client.aclose()
             else:
@@ -98,7 +106,9 @@ async def chat_completions(request: Request):
                     resp = await client.post(p["url"], json=payload, headers=headers)
                     if resp.status_code == 200:
                         return resp.json()
-        except Exception:
+                    errors.append(f"{p['name']} ({resp.status_code}): {resp.text[:120]}")
+        except Exception as e:
+            errors.append(f"{p['name']}: {str(e)[:100]}")
             continue
 
-    raise HTTPException(status_code=502, detail="Todos los proveedores de IA están ocupados en este momento.")
+    raise HTTPException(status_code=502, detail=" | ".join(errors))
