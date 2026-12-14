@@ -25,25 +25,19 @@ PROVIDERS = [
         "name": "Google Gemini",
         "url": "https://generativelanguage." + "googleapis.com" + "/v1beta/openai/chat/completions",
         "key": GEMINI_KEY,
-        "model": "gemini-2.5-flash",
+        "model": "gemini-3.5-flash-lite",
     },
     {
-        "name": "Groq Llama 3.3",
+        "name": "Groq",
         "url": "https://api." + "groq.com" + "/openai/v1/chat/completions",
         "key": GROQ_KEY,
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-20b",
     },
     {
         "name": "OpenRouter",
         "url": "https://" + "openrouter.ai" + "/api/v1/chat/completions",
         "key": OPENROUTER_KEY,
-        "model": "google/gemini-2.0-flash-exp:free",
-    },
-    {
-        "name": "Hugging Face",
-        "url": "https://router." + "huggingface.co" + "/v1/chat/completions",
-        "key": HF_KEY,
-        "model": "Qwen/Qwen2.5-72B-Instruct",
+        "model": "openrouter/free",
     },
 ]
 
