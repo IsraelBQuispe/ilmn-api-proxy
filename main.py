@@ -1,5 +1,6 @@
 import os
 import base64
+import urllib.parse
 import httpx
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,15 +53,36 @@ async def list_models():
 @app.post("/v1/images/generations")
 async def generate_image(request: Request):
     body = await request.json()
-    prompt = body.get("prompt", "")
-    url = "https://router." + "huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-    headers = {"Authorization": f"Bearer {HF_KEY}"}
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.post(url, headers=headers, json={"inputs": prompt})
-        if resp.status_code != 200:
-            raise HTTPException(status_code=resp.status_code, detail=f"Hugging Face Image Error ({resp.status_code}): {resp.text[:150]}")
-        b64 = base64.b64encode(resp.content).decode("utf-8")
-        return {"data": [{"b64_json": b64}]}
+    prompt = body.get("prompt", "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Falta la descripción de la imagen.")
+
+    # 1. Intento principal: Hugging Face FLUX.1-schnell
+    if HF_KEY:
+        hf_url = "https://router." + "huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+        headers = {"Authorization": f"Bearer {HF_KEY}"}
+        try:
+            async with httpx.AsyncClient(timeout=45.0) as client:
+                resp = await client.post(hf_url, headers=headers, json={"inputs": prompt})
+                if resp.status_code == 200 and resp.content:
+                    b64 = base64.b64encode(resp.content).decode("utf-8")
+                    return {"data": [{"b64_json": b64}]}
+        except Exception:
+            pass
+
+    # 2. Respaldo gratuito automático: FLUX sin límite de cuota
+    encoded_prompt = urllib.parse.quote(prompt)
+    fallback_url = "https://image." + "pollinations.ai" + f"/prompt/{encoded_prompt}?width=1024&height=1024&model=flux&nologo=true"
+    try:
+        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+            resp = await client.get(fallback_url)
+            if resp.status_code == 200 and resp.content:
+                b64 = base64.b64encode(resp.content).decode("utf-8")
+                return {"data": [{"b64_json": b64}]}
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Error generando imagen: {str(e)[:120]}")
+
+    raise HTTPException(status_code=502, detail="No se pudo generar la imagen en este momento.")
 
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request):
